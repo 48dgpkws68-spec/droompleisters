@@ -204,6 +204,10 @@ header.nav.lit .nav-links a:hover{color:var(--gold-deep)}
 .stars-frac{position:relative;display:inline-block}
 .stars-frac .stars-base{color:rgba(227,194,126,.28);text-shadow:none}
 .stars-frac .stars-fill{position:absolute;inset:0;width:var(--fill,100%);overflow:hidden;white-space:nowrap;color:var(--gold-400)}
+.hero-ship{display:inline-flex;align-items:center;gap:.55rem;margin:1.1rem 0 .2rem;padding:.55rem 1rem;border:1px solid rgba(201,150,46,.45);border-radius:999px;background:rgba(201,150,46,.1);font-size:.95rem;color:var(--mist,#e8e6f0);line-height:1.35}
+.hero-ship svg{width:18px;height:18px;flex:none;color:var(--gold-300,#e3bf6a)}
+.hero-ship b{color:var(--gold-300,#e3bf6a);font-weight:600}
+@media (max-width:640px){.hero-ship{font-size:.86rem;padding:.5rem .85rem}}
 .hero-guarantee{margin-top:.5rem;font-size:.84rem;color:var(--mist-dim)}
 .hero-guarantee b{color:var(--gold-300);font-weight:500}
 .starfield{position:absolute;inset:0;pointer-events:none;z-index:1}
