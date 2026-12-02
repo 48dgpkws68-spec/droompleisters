@@ -214,9 +214,9 @@
         var pn=document.getElementById('payNow'); pn.href=PAY[mB[1]]; pn.style.display='inline-flex';
         document.getElementById('payMethods').style.display='block';
         document.getElementById('confirmClose').className='btn btn-pearl';
-        x.textContent='Nog één stap: rond je betaling af. Daarna verwerken we je bestelling automatisch: vóór 23:59 besteld, morgen in huis.';
+        x.textContent='Nog één stap: rond je betaling af. Daarna verwerken we je bestelling automatisch: vóór 15:00 besteld, morgen in huis.';
       }else{
-        x.textContent=(isClub?'Welkom bij de Droomclub! Je eerste doos gaat meteen de deur uit; na 3 maanden lidmaatschap volgt je welkomstbox met satijnen slaapmasker. ':'Bedankt! ')+'Je bestelling wordt automatisch verwerkt. Je ontvangt je bevestiging en track & trace per e-mail; vóór 23:59 besteld, morgen in huis.';
+        x.textContent=(isClub?'Welkom bij de Droomclub! Je eerste doos gaat meteen de deur uit; na 3 maanden lidmaatschap volgt je welkomstbox met satijnen slaapmasker. ':'Bedankt! ')+'Je bestelling wordt automatisch verwerkt. Je ontvangt je bevestiging en track & trace per e-mail; vóór 15:00 besteld, morgen in huis.';
       }
     }else if(mConf[1]==='verkooppunt'){
       t.textContent='Aanmelding ontvangen';
@@ -238,7 +238,7 @@
   var LEGAL={
     voorwaarden:{
       title:'Algemene voorwaarden',
-      html:'<h4>Bestellen &amp; betalen</h4><p>Je rekent direct af met creditcard, PayPal, Klarna, Apple Pay of Google Pay. Je bestelling wordt automatisch verwerkt en je ontvangt meteen een bevestiging per e-mail. Alle prijzen zijn in euro en inclusief btw.</p><h4>Verzending en levering</h4><p>Verzending is gratis in heel Nederland. Naar België is verzending gratis vanaf 2 dozen; voor 1 losse doos rekenen we €4,95. Droomclub-leden betalen nooit verzendkosten. Vóór 23:59 besteld, morgen in huis: gratis verzonden vanuit Nederland, met track &amp; trace.</p><h4>Droomclub</h4><p>Als lid ontvang je elke 30 dagen automatisch één doos voor €19,95, gratis verzonden. De vervolgbetalingen lopen automatisch via je creditcard, Apple Pay of Google Pay; in je account zie je altijd wanneer de volgende afschrijving is. Geen minimale looptijd en geen opzegtermijn: overslaan, pauzeren of opzeggen kan altijd via de link in elke mail of via info@droompleisters.nl.</p><h4>Garantie</h4><p>Je hebt 30 nachten slaapgarantie op je eerste doos. Ben je niet tevreden, dan krijg je je aankoopbedrag terug; ongeopende dozen uit een bundel vergoeden we ook. Mail hiervoor naar info@droompleisters.nl.</p><h4>Contact</h4><p>Droompleisters · Voorstraat 9, 4132 AM Vianen, Nederland · info@droompleisters.nl</p>'
+      html:'<h4>Bestellen &amp; betalen</h4><p>Je rekent direct af met creditcard, PayPal, Klarna, Apple Pay of Google Pay. Je bestelling wordt automatisch verwerkt en je ontvangt meteen een bevestiging per e-mail. Alle prijzen zijn in euro en inclusief btw.</p><h4>Verzending en levering</h4><p>Verzending is gratis in heel Nederland. Naar België is verzending gratis vanaf 2 dozen; voor 1 losse doos rekenen we €4,95. Droomclub-leden betalen nooit verzendkosten. Vóór 15:00 besteld, morgen in huis: gratis verzonden vanuit Nederland, met track &amp; trace.</p><h4>Droomclub</h4><p>Als lid ontvang je elke 30 dagen automatisch één doos voor €19,95, gratis verzonden. De vervolgbetalingen lopen automatisch via je creditcard, Apple Pay of Google Pay; in je account zie je altijd wanneer de volgende afschrijving is. Geen minimale looptijd en geen opzegtermijn: overslaan, pauzeren of opzeggen kan altijd via de link in elke mail of via info@droompleisters.nl.</p><h4>Garantie</h4><p>Je hebt 30 nachten slaapgarantie op je eerste doos. Ben je niet tevreden, dan krijg je je aankoopbedrag terug; ongeopende dozen uit een bundel vergoeden we ook. Mail hiervoor naar info@droompleisters.nl.</p><h4>Contact</h4><p>Droompleisters · Voorstraat 9, 4132 AM Vianen, Nederland · info@droompleisters.nl</p>'
     },
     privacy:{
       title:'Privacybeleid',
@@ -291,8 +291,7 @@
   window.addEventListener('scroll',paintProgress,{passive:true});
   paintProgress();
 
-  // --- countdown to 23:59 ---------------------------------------------
-  // --- leverbelofte: ma-vr voor 23:59 besteld = morgen in huis (NL), weekend = dinsdag --
+  // --- leverbelofte: ma-vr voor 15:00 besteld = morgen in huis (NL); na 15:00 = volgende werkdag weg; weekend = dinsdag --
   var DAGEN=['zondag','maandag','dinsdag','woensdag','donderdag','vrijdag','zaterdag'], MAANDEN=['januari','februari','maart','april','mei','juni','juli','augustus','september','oktober','november','december'];
   function nlNow(){ try{ return new Date(new Date().toLocaleString('en-US',{timeZone:'Europe/Amsterdam'})); }catch(e){ return new Date(); } }
   function nextWorkday(d){ var x=new Date(d); x.setDate(x.getDate()+1); while(x.getDay()===0||x.getDay()===6) x.setDate(x.getDate()+1); return x; }
@@ -310,10 +309,11 @@
     if(!preLaunch()) document.documentElement.classList.add('launched');
   }
   tickLaunch(); setInterval(tickLaunch,1000);
+  var CUTOFF_H=15;
+  function beforeCutoff(now){ var d=now.getDay(); return d>=1&&d<=5&&now.getHours()<CUTOFF_H; }
   function arriveDate(now,be){
-    var day=now.getDay(), a=new Date(now);
-    if(day>=1&&day<=5){ a.setDate(a.getDate()+1); }            /* ma-vr besteld: volgende dag (vr = za) */
-    else { a.setDate(a.getDate()+(day===6?3:2)); }              /* za/zo besteld: dinsdag */
+    var ship=beforeCutoff(now)?new Date(now):nextWorkday(now); /* vóór 15:00 op werkdag: vandaag weg, anders volgende werkdag */
+    var a=new Date(ship); a.setDate(a.getDate()+1);            /* bezorging dag na verzending (vr verzonden = za in huis) */
     if(be) a=nextWorkday(a);
     return a;
   }
@@ -321,13 +321,13 @@
     if(preLaunch()) return isFinite(LAUNCH)?'Verzending start binnenkort.':'Reserveer nu zonder te betalen. Zodra bestellen kan, krijg je als eerste de bestellink.';
     var now=nlNow(), day=now.getDay(), arrive=arriveDate(now,be);
     if(be) return 'Naar Belgi\u00eb: verwacht in huis <b>'+fmt(arrive)+'</b>.';
-    if(day>=1&&day<=5) return '<b>V\u00f3\u00f3r 23:59 besteld, morgen in huis</b>: '+fmt(arrive)+'. Gratis verzending.';
+    if(beforeCutoff(now)) return '<b>V\u00f3\u00f3r 15:00 besteld, morgen in huis</b>: '+fmt(arrive)+'. Gratis verzending.';
     return 'Bestel nu, dan ligt je pakket <b>'+fmt(arrive)+'</b> op de mat. Gratis verzending.';
   }
   function renderDelivery(){
     var be=document.getElementById('f-land')&&document.getElementById('f-land').value==='Belgi\u00eb';
     document.querySelectorAll('[data-delivery]').forEach(function(el){ el.innerHTML=deliveryText(el.closest('#orderModal')?be:false); });
-    var c=document.getElementById('cutoffLeft'); if(c&&preLaunch()&&!isFinite(LAUNCH)){ c.textContent=''; } else if(c&&preLaunch()){ var dd=Math.ceil((LAUNCH-Date.now())/86400000); c.textContent='Nog '+dd+(dd===1?' dag':' dagen')+' tot de verzending start.'; } else if(c){ var n=nlNow(); if(n.getDay()>=1&&n.getDay()<=5){ var ms=new Date(n.getFullYear(),n.getMonth(),n.getDate(),23,59,0)-n; var h=Math.floor(ms/3600000), mi=Math.floor(ms%3600000/60000); c.textContent=(ms>0)?'Nog '+(h>0?h+' uur en ':'')+mi+' minuten om het morgen in huis te hebben.':''; } else { c.textContent=''; } }
+    var c=document.getElementById('cutoffLeft'); if(c&&preLaunch()&&!isFinite(LAUNCH)){ c.textContent=''; } else if(c&&preLaunch()){ var dd=Math.ceil((LAUNCH-Date.now())/86400000); c.textContent='Nog '+dd+(dd===1?' dag':' dagen')+' tot de verzending start.'; } else if(c){ var n=nlNow(); if(beforeCutoff(n)){ var ms=new Date(n.getFullYear(),n.getMonth(),n.getDate(),CUTOFF_H,0,0)-n; var h=Math.floor(ms/3600000), mi=Math.floor(ms%3600000/60000); c.textContent=(ms>0)?'Nog '+(h>0?h+' uur en ':'')+mi+' minuten om het morgen in huis te hebben.':''; } else { c.textContent=''; } }
   }
   renderDelivery(); setInterval(renderDelivery,60000);
   if(document.getElementById('f-land')) document.getElementById('f-land').addEventListener('change',renderDelivery);
@@ -335,7 +335,7 @@
   var cd=document.getElementById('cdown');
   function tickCd(){
     var now=new Date(), end=new Date(now);
-    end.setHours(23,59,0,0);
+    end.setHours(15,0,0,0);
     if(end<now) end.setDate(end.getDate()+1);
     var s=Math.floor((end-now)/1000);
     var hh=String(Math.floor(s/3600)).padStart(2,'0'),
