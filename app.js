@@ -1,3 +1,61 @@
+/* == 2 dec 2026: advertentiebron meenemen naar de Shopify-kassa + elke stap naar de kassa meten ==
+   utm-tags en klik-id's (TikTok, Meta, Google) uit de landings-URL bewaren (30 dagen, laatste advertentie wint)
+   en aan elke kassalink hangen. Zo ziet Shopify per bestelling uit welke campagne hij kwam en kunnen
+   advertentiepixels in de kassa de klik koppelen. Umami-event 'naar-kassa' met pakket, plek en bron. */
+(function(){
+  var KEYS=['utm_source','utm_medium','utm_campaign','utm_content','utm_term','utm_id','ttclid','fbclid','gclid','gbraid','wbraid','msclkid','epik'];
+  var LS='dpBron', bron=null;
+  function lees(){ try{ return JSON.parse(localStorage.getItem(LS)||'null'); }catch(e){ return null; } }
+  function bewaar(o){ try{ localStorage.setItem(LS,JSON.stringify(o)); }catch(e){} }
+  bron=lees();
+  if(bron&&!(bron._t>Date.now()-30*864e5)) bron=null;
+  var q; try{ q=new URLSearchParams(location.search); }catch(e){ q=null; }
+  if(q){
+    var nieuw={}, heeft=false;
+    KEYS.forEach(function(k){ var v=q.get(k); if(v){ nieuw[k]=String(v).slice(0,150); heeft=true; } });
+    if(heeft){ nieuw._t=Date.now(); bron=nieuw; bewaar(bron); }
+    else if(!bron&&document.referrer){
+      // geen campagnelink: externe verwijzer (TikTok-bio, ChatGPT, slaapkeus, Google) als bron onthouden
+      try{ var h=new URL(document.referrer).hostname.replace(/^www\./,''); if(h&&!/droompleisters\.nl$|myshopify\.com$/.test(h)){ bron={utm_source:h,utm_medium:'verwijzing',_t:Date.now()}; bewaar(bron); } }catch(e){}
+    }
+  }
+  function qs(){ return KEYS.filter(function(k){ return bron&&bron[k]; }).map(function(k){ return k+'='+encodeURIComponent(bron[k]); }).join('&'); }
+  function versier(url){
+    if(!bron||!url||!/myshopify\.com|shop\.app/.test(url)) return url;
+    var extra=qs(); if(!extra) return url;
+    if(url.indexOf('%252Fcheckout')>-1){
+      // Droomclub: /cart/clear -> /cart/add -> /checkout; de tags moeten op de laatste stap staan
+      return url.replace('%252Fcheckout', encodeURIComponent(encodeURIComponent('/checkout?'+extra)));
+    }
+    var i=url.indexOf('#'), hash=i>-1?url.slice(i):'', base=i>-1?url.slice(0,i):url;
+    var heeft=KEYS.some(function(k){ return base.indexOf(k+'=')>-1; });
+    return heeft?url:base+(base.indexOf('?')>-1?'&':'?')+extra+hash;
+  }
+  var plek='';
+  document.addEventListener('click',function(e){
+    var el=e.target&&e.target.closest&&e.target.closest('a,button');
+    if(!el) return;
+    var s=el.closest('.sticky-cta')?'sticky':(el.closest('.hero')?'hero':(el.closest('.modal')?'keuzevenster':((el.closest('section[id],div[id]')||{}).id||'')));
+    if(el.hasAttribute('data-order')||(el.href&&/myshopify\.com/.test(el.href))) plek=s||plek;
+    // gewone kassalinks (cadeau, vergelijk): tags erbij en meten
+    if(el.tagName==='A'&&el.href&&/myshopify\.com/.test(el.href)){
+      el.href=versier(el.href);
+      meet(el.getAttribute('data-umami-event-pakket')||pakketUit(el.href));
+    }
+  },true);
+  function pakketUit(u){ return /selling_plan/.test(u)?(/quantity%3D2/.test(u)?'club2':'club'):(/54119430684938/.test(u)?'3':(/54119430652170/.test(u)?'2':'1')); }
+  function meet(pakket){
+    try{ if(window.umami&&umami.track) return umami.track('naar-kassa',{pakket:String(pakket||''),plek:plek||'onbekend',pagina:location.pathname,bron:(bron&&bron.utm_source)||'direct',campagne:(bron&&bron.utm_campaign)||''}); }catch(e){}
+  }
+  window.dpVersier=versier;
+  window.dpKassa=function(url,pakket){
+    var doel=versier(url), weg=false;
+    function ga(){ if(weg) return; weg=true; location.href=doel; }
+    var p=meet(pakket||pakketUit(url));
+    if(p&&p.then){ p.then(ga,ga); setTimeout(ga,400); } else ga();
+  };
+})();
+
 (function(){
   // --- scroll reveals: rect-check werkt ook waar IO stilstaat ----------
   var pending=Array.prototype.slice.call(document.querySelectorAll('.reveal'));
@@ -121,7 +179,7 @@
   var giftOpt=document.getElementById('giftOpt'), giftMsg=document.getElementById('giftMsg');
   if(giftOpt&&giftMsg) giftOpt.addEventListener('change',function(){ giftMsg.hidden=!giftOpt.checked; });
   function openModal(bundle){
-    if(window.DP_SHOP&&DP_SHOP[bundle]){ location.href=DP_SHOP[bundle]; return; }
+    if(window.DP_SHOP&&DP_SHOP[bundle]){ if(window.dpKassa) dpKassa(DP_SHOP[bundle],bundle); else location.href=DP_SHOP[bundle]; return; }
     if(bundle){var isC=String(bundle).indexOf('club')===0; var r=document.getElementById(isC?'bclub':'b1'); if(r) r.checked=true; var am=document.getElementById('f-aantal'); var n=bundle==='club2'?'2':(isC?'1':String(bundle)); if(am&&/^[123]$/.test(n)) am.value=n;}
     updateTotal(); syncShop();
     lastFocus=document.activeElement;
@@ -153,7 +211,7 @@
   }
   if(shopForm){
     shopForm.querySelectorAll('input[name=keuze]').forEach(function(r){ r.addEventListener('change',syncShop); });
-    shopForm.addEventListener('submit',function(e){ var c=shopForm.querySelector('input[name=keuze]:checked'); if(c&&c.dataset.shop){ e.preventDefault(); e.stopImmediatePropagation(); location.href=c.dataset.shop; } });
+    shopForm.addEventListener('submit',function(e){ var c=shopForm.querySelector('input[name=keuze]:checked'); if(c&&c.dataset.shop){ e.preventDefault(); e.stopImmediatePropagation(); if(window.dpKassa) dpKassa(c.dataset.shop,(c.id||"").replace(/^b/,"")); else location.href=c.dataset.shop; } });
     syncShop();
   }
   document.querySelectorAll('[data-order]').forEach(function(btn){

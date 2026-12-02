@@ -1401,3 +1401,26 @@ body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-r
 /* slogan */
 .final p.slogan{font-family:var(--serif);font-style:italic;font-weight:500;font-size:clamp(1.25rem,2.6vw,1.7rem);letter-spacing:.03em;color:var(--gold-300);margin:0 auto .7rem;text-shadow:0 2px 20px rgba(4,5,12,.8)}
 .foot-slogan{font-family:var(--serif);font-style:italic;font-weight:500;font-size:1.3rem;letter-spacing:.03em;color:var(--gold-300);margin-top:1rem}
+
+/* == 2 dec 2026: marketing-ronde, mobiel strakker ======================== */
+/* hero-boventitel netjes over twee regels, nooit een los woord ("TRUE") */
+.hero .eyebrow{text-wrap:balance}
+@media (max-width:640px){
+  /* doos iets kleiner zodat kop + knop op het eerste scherm staan */
+  .stage{--bh:clamp(210px,58vw,340px);height:calc(var(--bh) + 58px)}
+  .hero .eyebrow{letter-spacing:.24em}
+  /* vinkjes onder de prijzen recht onder elkaar */
+  .price-foot{display:grid;justify-content:center;justify-items:start;gap:.7rem}
+}
+/* productpagina op telefoon/tablet: prijs en knop eerder in beeld */
+@media (max-width:900px){
+  .pdp-hero{padding-bottom:6px}
+  .pdp-hero .intro,.pdp-hero .eyebrow{display:none}
+  .pdp-buy>.eyebrow,.pdp-buy>h2{display:none}
+  .pdp-buy .pdp-rating{margin-top:0}
+  .pdp-main{aspect-ratio:5/4;padding:5%}
+  .pdp-main-note{display:none}
+  .pdp-thumbs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:2px 2px 6px;margin-left:-2px;margin-right:-2px}
+  .pdp-thumbs::-webkit-scrollbar{display:none}
+  .pdp-thumb{flex:0 0 auto}
+}
