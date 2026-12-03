@@ -1,3 +1,46 @@
+/* == 3 dec 2026: Meta-pixel, alleen na toestemming ==
+   build.py zet window.DP_PIXEL={meta:'<id>'} zodra META_PIXEL gevuld is. Zonder id: geen keuzevenster en geen pixel.
+   Keuze 12 maanden in localStorage 'dpToestemming'. Events op de site: PageView, ViewContent (productpagina) en
+   AddToCart bij elke stap naar de kassa. InitiateCheckout en Purchase meet de Facebook & Instagram-app in Shopify. */
+(function(){
+  var id=(window.DP_PIXEL||{}).meta; if(!id) return;
+  var LS='dpToestemming', geladen=false;
+  function lees(){ try{ var o=JSON.parse(localStorage.getItem(LS)||'null'); return o&&o.t>Date.now()-365*864e5?o:null; }catch(e){ return null; } }
+  function bewaar(ja){ try{ localStorage.setItem(LS,JSON.stringify({m:ja?1:0,t:Date.now()})); }catch(e){} }
+  function laad(){
+    if(geladen) return; geladen=true;
+    !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+    fbq('init',id); fbq('track','PageView');
+    if(/slaappleisters/.test(location.pathname)) fbq('track','ViewContent',{content_name:'Droompleisters Slaappleisters',content_type:'product',value:29.95,currency:'EUR'});
+  }
+  window.dpMeta=function(ev,data){ if(geladen&&window.fbq) fbq('track',ev,data||{}); };
+  function wis(){ ['_fbp','_fbc'].forEach(function(c){ document.cookie=c+'=;Max-Age=0;path=/;domain=.'+location.hostname.replace(/^www\./,''); document.cookie=c+'=;Max-Age=0;path=/'; }); }
+  function venster(){
+    if(document.getElementById('dp-cookies')) return;
+    var d=document.createElement('div');
+    d.id='dp-cookies'; d.setAttribute('role','region'); d.setAttribute('aria-label','Cookiekeuze');
+    d.innerHTML='<p class="dc-t">Cookies voor advertenties</p>'+
+      '<p class="dc-x">Mogen we met cookies van Meta meten welke advertentie je hierheen bracht? Zonder toestemming werkt de site precies hetzelfde. <a href="privacy.html#cookies">Privacybeleid</a></p>'+
+      '<div class="dc-b"><button type="button" class="btn btn-pearl" data-dc="nee">Weigeren</button><button type="button" class="btn btn-gold" data-dc="ja">Akkoord</button></div>';
+    d.addEventListener('click',function(e){
+      var b=e.target.closest('[data-dc]'); if(!b) return;
+      var ja=b.getAttribute('data-dc')==='ja';
+      bewaar(ja); d.remove();
+      if(ja) laad(); else if(geladen){ wis(); location.reload(); }
+    });
+    document.body.appendChild(d);
+  }
+  function start(){
+    var k=lees();
+    if(k&&k.m) laad(); else if(!k) setTimeout(venster,1200);
+    document.addEventListener('click',function(e){
+      var b=e.target.closest&&e.target.closest('[data-cookies]'); if(!b) return;
+      e.preventDefault(); venster();
+    });
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start); else start();
+})();
+
 /* == 2 dec 2026: advertentiebron meenemen naar de Shopify-kassa + elke stap naar de kassa meten ==
    utm-tags en klik-id's (TikTok, Meta, Google) uit de landings-URL bewaren (30 dagen, laatste advertentie wint)
    en aan elke kassalink hangen. Zo ziet Shopify per bestelling uit welke campagne hij kwam en kunnen
@@ -44,7 +87,9 @@
     }
   },true);
   function pakketUit(u){ return /selling_plan/.test(u)?(/quantity%3D2/.test(u)?'club2':'club'):(/54119430684938/.test(u)?'3':(/54119430652170/.test(u)?'2':'1')); }
+  var PRIJS={'1':29.95,'2':49.95,'3':64.95,'club':19.95,'club2':39.90};
   function meet(pakket){
+    try{ if(window.dpMeta) dpMeta('AddToCart',{content_name:'Droompleisters Slaappleisters',content_type:'product',content_category:String(pakket||''),value:PRIJS[pakket]||29.95,currency:'EUR'}); }catch(e){}
     try{ if(window.umami&&umami.track) return umami.track('naar-kassa',{pakket:String(pakket||''),plek:plek||'onbekend',pagina:location.pathname,bron:(bron&&bron.utm_source)||'direct',campagne:(bron&&bron.utm_campaign)||''}); }catch(e){}
   }
   window.dpVersier=versier;
