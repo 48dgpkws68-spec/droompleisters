@@ -20,7 +20,7 @@
     var d=document.createElement('div');
     d.id='dp-cookies'; d.setAttribute('role','region'); d.setAttribute('aria-label','Cookiekeuze');
     d.innerHTML='<p class="dc-t">Cookies voor advertenties</p>'+
-      '<p class="dc-x">Mogen we met cookies van Meta meten welke advertentie je hierheen bracht? Zonder toestemming werkt de site precies hetzelfde. <a href="privacy.html#cookies">Privacybeleid</a></p>'+
+      '<p class="dc-x">Mogen we met cookies van Meta meten welke advertentie je hierheen bracht, op onze site en in onze kassa? Zonder toestemming werkt alles precies hetzelfde. <a href="privacy.html#cookies">Privacybeleid</a></p>'+
       '<div class="dc-b"><button type="button" class="btn btn-pearl" data-dc="nee">Weigeren</button><button type="button" class="btn btn-gold" data-dc="ja">Akkoord</button></div>';
     d.addEventListener('click',function(e){
       var b=e.target.closest('[data-dc]'); if(!b) return;
@@ -74,6 +74,14 @@
     var heeft=KEYS.some(function(k){ return base.indexOf(k+'=')>-1; });
     return heeft?url:base+(base.indexOf('?')>-1?'&':'?')+extra+hash;
   }
+  // 3 dec 2026: gaf de bezoeker Akkoord voor advertentiecookies, dan via de Shopify-winkel (?dpok=1&naar=) naar de kassa.
+  // Het thema (layout/theme.liquid, na content_for_header) zet daar de toestemming in Shopify en stuurt meteen door.
+  // Zonder Akkoord of zonder pixel: rechtstreeks naar de kassa, zoals altijd.
+  function brug(url){
+    try{ if(!(window.DP_PIXEL&&DP_PIXEL.meta)) return url; var k=JSON.parse(localStorage.getItem('dpToestemming')||'null'); if(!k||!k.m||!(k.t>Date.now()-365*864e5)) return url; }catch(e){ return url; }
+    var m=/^https:\/\/bkxrfh-xz\.myshopify\.com(\/(?:cart|checkout)[^#]*)/.exec(url||''); if(!m) return url;
+    return 'https://bkxrfh-xz.myshopify.com/?dpok=1&naar='+encodeURIComponent(m[1]);
+  }
   var plek='';
   document.addEventListener('click',function(e){
     var el=e.target&&e.target.closest&&e.target.closest('a,button');
@@ -81,8 +89,8 @@
     var s=el.closest('.sticky-cta')?'sticky':(el.closest('.hero')?'hero':(el.closest('.modal')?'keuzevenster':((el.closest('section[id],div[id]')||{}).id||'')));
     if(el.hasAttribute('data-order')||(el.href&&/myshopify\.com/.test(el.href))) plek=s||plek;
     // gewone kassalinks (cadeau, vergelijk): tags erbij en meten
-    if(el.tagName==='A'&&el.href&&/myshopify\.com/.test(el.href)){
-      el.href=versier(el.href);
+    if(el.tagName==='A'&&el.href&&/myshopify\.com/.test(el.href)&&el.href.indexOf('dpok=1')<0){
+      el.href=brug(versier(el.href));
       meet(el.getAttribute('data-umami-event-pakket')||pakketUit(el.href));
     }
   },true);
@@ -94,7 +102,7 @@
   }
   window.dpVersier=versier;
   window.dpKassa=function(url,pakket){
-    var doel=versier(url), weg=false;
+    var doel=brug(versier(url)), weg=false;
     function ga(){ if(weg) return; weg=true; location.href=doel; }
     var p=meet(pakket||pakketUit(url));
     if(p&&p.then){ p.then(ga,ga); setTimeout(ga,400); } else ga();
