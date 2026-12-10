@@ -764,3 +764,55 @@
     el.insertAdjacentElement('afterend',p);
   });
 })();
+
+/* 10 dec 2026: makervideo's (zonder geluid afspelen in beeld, tik = geluid) + afteller morgen in huis */
+(function(){
+  var rails=document.querySelectorAll('[data-makers]');
+  if(rails.length){
+    var still=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var cards=[].slice.call(document.querySelectorAll('.mk-card'));
+    function muteAll(except){ cards.forEach(function(c){ if(c!==except){ var v=c.querySelector('video'); v.muted=true; c.classList.remove('sound'); var b=c.querySelector('.mk-sound'); if(b) b.setAttribute('aria-label','Geluid aan'); if(still){ v.pause(); c.classList.remove('playing'); } } }); }
+    function play(c){ var v=c.querySelector('video'); var p=v.play(); if(p&&p.catch) p.catch(function(){}); }
+    cards.forEach(function(c){
+      var v=c.querySelector('video');
+      v.addEventListener('playing',function(){ c.classList.add('playing'); });
+      v.addEventListener('pause',function(){ c.classList.remove('playing'); });
+      c.addEventListener('click',function(e){
+        e.preventDefault();
+        if(c.classList.contains('sound')){ v.muted=true; c.classList.remove('sound'); c.querySelector('.mk-sound').setAttribute('aria-label','Geluid aan'); if(still) v.pause(); return; }
+        muteAll(c); v.muted=false; try{ v.currentTime=0; }catch(_){}
+        c.classList.add('sound'); c.querySelector('.mk-sound').setAttribute('aria-label','Geluid uit'); play(c);
+        if(window.umami&&umami.track) try{ umami.track('maker-video',{maker:c.dataset.maker,pagina:location.pathname}); }catch(_){}
+      });
+    });
+    if('IntersectionObserver' in window && !still){
+      var io=new IntersectionObserver(function(es){ es.forEach(function(en){ var c=en.target, v=c.querySelector('video');
+        if(en.isIntersecting&&en.intersectionRatio>=.6){ if(v.preload!=='auto') v.preload='auto'; play(c); }
+        else if(!c.classList.contains('sound')){ v.pause(); }
+        else if(!en.isIntersecting){ v.pause(); v.muted=true; c.classList.remove('sound'); }
+      }); },{threshold:[0,.6]});
+      cards.forEach(function(c){ io.observe(c); });
+    }
+    rails.forEach(function(rail){
+      var w=rail.parentNode;
+      [].forEach.call(w.querySelectorAll('.mk-nav'),function(b){ b.addEventListener('click',function(){ var card=rail.querySelector('.mk-card'); var step=card?card.getBoundingClientRect().width+18:240; rail.scrollBy({left:(b.classList.contains('next')?1:-1)*step*2,behavior:'smooth'}); }); });
+    });
+  }
+  /* afteller: alleen tonen als het echt nog kan (werkdag vóór 15:00, NL-tijd) */
+  var cl=document.querySelectorAll('[data-cutoff]');
+  if(cl.length){
+    function nl(){ var s=new Date().toLocaleString('en-US',{timeZone:'Europe/Amsterdam'}); return new Date(s); }
+    var DAG=['zondag','maandag','dinsdag','woensdag','donderdag','vrijdag','zaterdag'];
+    function tick(){
+      var n=nl(), d=n.getDay(), ok=d>=1&&d<=5&&n.getHours()<15;
+      cl.forEach(function(el){
+        if(!ok){ el.hidden=true; return; }
+        var ms=new Date(n.getFullYear(),n.getMonth(),n.getDate(),15,0,0)-n, h=Math.floor(ms/3600000), m=Math.floor(ms%3600000/60000);
+        var wanneer=d===5?'zaterdag':'morgen';
+        el.hidden=false;
+        el.innerHTML='<i aria-hidden="true"></i><span>Bestel binnen <b>'+(h>0?h+' uur en ':'')+m+' min</b>, dan heb je hem '+wanneer+' in huis</span>';
+      });
+    }
+    tick(); setInterval(tick,30000);
+  }
+})();
