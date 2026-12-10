@@ -765,13 +765,33 @@
   });
 })();
 
-/* 10 dec 2026: makervideo's (zonder geluid afspelen in beeld, tik = geluid) + afteller morgen in huis */
+/* 10 dec 2026: makervideo's als eindeloze lopende band (rechts naar links), video's spelen zonder geluid in beeld,
+   tik = geluid aan en de band staat stil tot je weer tikt. Plus afteller morgen in huis. */
 (function(){
   var rails=document.querySelectorAll('[data-makers]');
   if(rails.length){
     var still=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+    /* lopende band: kaarten in een track, één keer verdubbeld voor een naadloze lus */
+    if(!still){
+      rails.forEach(function(rail){
+        var orig=[].slice.call(rail.querySelectorAll('.mk-card'));
+        if(!orig.length) return;
+        var track=document.createElement('div'); track.className='mk-track';
+        orig.forEach(function(c){ track.appendChild(c); });
+        orig.forEach(function(c){
+          var k=c.cloneNode(true); k.setAttribute('aria-hidden','true'); k.classList.add('mk-kloon');
+          [].forEach.call(k.querySelectorAll('button'),function(b){ b.tabIndex=-1; });
+          track.appendChild(k);
+        });
+        rail.appendChild(track); rail.classList.add('loop'); rail.parentNode.classList.add('looping');
+        function snelheid(){ var px=window.innerWidth<760?28:36; track.style.setProperty('--mk-dur',Math.max(20,Math.round(track.scrollWidth/2/px))+'s'); }
+        snelheid(); window.addEventListener('resize',snelheid);
+      });
+    }
     var cards=[].slice.call(document.querySelectorAll('.mk-card'));
-    function muteAll(except){ cards.forEach(function(c){ if(c!==except){ var v=c.querySelector('video'); v.muted=true; c.classList.remove('sound'); var b=c.querySelector('.mk-sound'); if(b) b.setAttribute('aria-label','Geluid aan'); if(still){ v.pause(); c.classList.remove('playing'); } } }); }
+    function track(c){ return c.closest('.mk-track'); }
+    function hold(c,aan){ var t=track(c); if(t) t.classList.toggle('hold',aan); }
+    function stil(c){ var v=c.querySelector('video'); v.muted=true; c.classList.remove('sound'); var b=c.querySelector('.mk-sound'); if(b) b.setAttribute('aria-label','Geluid aan'); hold(c,false); if(still){ v.pause(); } }
     function play(c){ var v=c.querySelector('video'); var p=v.play(); if(p&&p.catch) p.catch(function(){}); }
     cards.forEach(function(c){
       var v=c.querySelector('video');
@@ -779,18 +799,18 @@
       v.addEventListener('pause',function(){ c.classList.remove('playing'); });
       c.addEventListener('click',function(e){
         e.preventDefault();
-        if(c.classList.contains('sound')){ v.muted=true; c.classList.remove('sound'); c.querySelector('.mk-sound').setAttribute('aria-label','Geluid aan'); if(still) v.pause(); return; }
-        muteAll(c); v.muted=false; try{ v.currentTime=0; }catch(_){}
-        c.classList.add('sound'); c.querySelector('.mk-sound').setAttribute('aria-label','Geluid uit'); play(c);
+        if(c.classList.contains('sound')){ stil(c); return; }
+        cards.forEach(function(o){ if(o!==c&&o.classList.contains('sound')) stil(o); });
+        v.muted=false; try{ v.currentTime=0; }catch(_){}
+        c.classList.add('sound'); c.querySelector('.mk-sound').setAttribute('aria-label','Geluid uit'); hold(c,true); play(c);
         if(window.umami&&umami.track) try{ umami.track('maker-video',{maker:c.dataset.maker,pagina:location.pathname}); }catch(_){}
       });
     });
     if('IntersectionObserver' in window && !still){
       var io=new IntersectionObserver(function(es){ es.forEach(function(en){ var c=en.target, v=c.querySelector('video');
-        if(en.isIntersecting&&en.intersectionRatio>=.6){ if(v.preload!=='auto') v.preload='auto'; play(c); }
-        else if(!c.classList.contains('sound')){ v.pause(); }
-        else if(!en.isIntersecting){ v.pause(); v.muted=true; c.classList.remove('sound'); }
-      }); },{threshold:[0,.6]});
+        if(en.isIntersecting&&en.intersectionRatio>=.35){ if(v.preload!=='auto') v.preload='auto'; play(c); }
+        else if(!en.isIntersecting){ v.pause(); if(c.classList.contains('sound')) stil(c); }
+      }); },{threshold:[0,.35]});
       cards.forEach(function(c){ io.observe(c); });
     }
     rails.forEach(function(rail){
@@ -802,7 +822,6 @@
   var cl=document.querySelectorAll('[data-cutoff]');
   if(cl.length){
     function nl(){ var s=new Date().toLocaleString('en-US',{timeZone:'Europe/Amsterdam'}); return new Date(s); }
-    var DAG=['zondag','maandag','dinsdag','woensdag','donderdag','vrijdag','zaterdag'];
     function tick(){
       var n=nl(), d=n.getDay(), ok=d>=1&&d<=5&&n.getHours()<15;
       cl.forEach(function(el){
